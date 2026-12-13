@@ -28,14 +28,12 @@ topics, statistik og aktivitet på skolens broker. [Send besked](https://mqtt.me
 åbner sendeværktøjet efter login med Mercantec Auth. [Elevguiden](https://mqtt.mercantec.tech/explore/guide)
 er tilgængelig uden login.
 
-Explore kører som en separat tjeneste på MainHost. Den eksisterende Cloudflare
-Tunnel sender domænet til Traefik. [Ruteskabelonen](deploy/mqtt-explore.yml.template)
-bruger `APP_DOMAIN` og `EXPLORE_GATEWAY` (Docker-broens gateway). Den indlæses
-som en separat dynamisk Traefik-fil efter variabeludskiftning. Bevar præfikset
-`/explore` på vej til tjenesten. Pensum, `/api/health` og `/mqtt` bruger fortsat
-den oprindelige rute.
+Explore kører som en separat tjeneste på MainHost. Cloudflare Tunnel sender
+domænet direkte til `localhost:3001`. Pensumserveren videresender kun
+`/explore` og underliggende stier til Explore. Den bevarer præfikset,
+login-cookies og browserens Origin. Pensum, `/api/health` og `/mqtt` er uændrede.
 
-Tjenesten lytter på `MQTT_EXPLORE_PROXY_ADDRESS` (samme gateway) med
+Explore lytter på `MQTT_EXPLORE_PROXY_ADDRESS` (Docker-broens gateway) med
 `MQTT_EXPLORE_PROXY_ORIGIN=https://mqtt.mercantec.tech`. OAuth-klienten
 `mqtt-explore` har returadressen `https://mqtt.mercantec.tech/explore/auth/callback`.
 Lokale kopier af pensum og broker kan køre uden Explore.
@@ -132,6 +130,8 @@ mqtt/
 | `APP_DOMAIN` | `mqtt.mercantec.tech` | Undervisningssidens værtsnavn i Compose |
 | `BROKER_DOMAIN` | `mosquitto.mercantec.tech` | DNS-navn til MQTT og WSS i Compose |
 | `TRAEFIK_MQTT_URL` | `http://172.17.0.1:3001` | HTTP-adressen set fra Traefik på MainHosts Docker-bro |
+| `EXPLORE_URL` | tom | Intern HTTP-origin til Explore på port 8793. Tom værdi slår integrationen fra |
+| `EXPLORE_PROXY_IP` | tom | Tunnelens kilde-IP set fra containeren. Brug Compose-nettets gateway ved trafik fra localhost |
 
 På MainHost peger brokerens A-post direkte på serveren med **DNS only** i Cloudflare.
 TCP bruger den publicerede port 1883. Traefik udsteder certifikat via Let's Encrypt

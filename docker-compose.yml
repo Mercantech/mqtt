@@ -15,6 +15,8 @@ services:
       WS_PORT: 8888
       APP_DOMAIN: ${APP_DOMAIN:-mqtt.mercantec.tech}
       BROKER_DOMAIN: ${BROKER_DOMAIN:-mosquitto.mercantec.tech}
+      EXPLORE_URL: ${EXPLORE_URL:-}
+      EXPLORE_PROXY_IP: ${EXPLORE_PROXY_IP:-}
     labels:
       - traefik.enable=true
       - traefik.http.routers.mqtt-pensum.rule=Host(`${APP_DOMAIN:-mqtt.mercantec.tech}`)

@@ -4,6 +4,7 @@ const path = require("path");
 const aedes = require("aedes")();
 const ws = require("ws");
 const net = require("net");
+const { setupExplore } = require("./explore");
 
 const HTTP_PORT = process.env.HTTP_PORT || 3000;
 const MQTT_PORT = process.env.MQTT_PORT || 1883;
@@ -12,6 +13,7 @@ const { APP_DOMAIN, BROKER_DOMAIN } = process.env;
 
 const app = express();
 const server = http.createServer(app);
+const hasExplore = setupExplore(app, process.env);
 
 app.use(express.static(path.join(__dirname, "..", "public")));
 
@@ -20,7 +22,9 @@ app.get("/mqtt-config.js", (req, res) => {
   const url = APP_DOMAIN && BROKER_DOMAIN && req.hostname === APP_DOMAIN
     ? `wss://${BROKER_DOMAIN}/mqtt`
     : null;
-  res.type("js").send(`window.mqttWebSocketUrl = ${JSON.stringify(url)};`);
+  res.set("Cache-Control", "no-store").type("js").send(
+    `window.mqttWebSocketUrl = ${JSON.stringify(url)};\nwindow.mqttExploreEnabled = ${hasExplore(req)};`
+  );
 });
 
 app.get("/api/health", (_req, res) => {

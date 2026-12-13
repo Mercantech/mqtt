@@ -27,10 +27,8 @@
   const WS_URL = window.mqttWebSocketUrl ||
     `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/mqtt`;
 
-  // Kun skolens pensumside får en brokeradresse fra /mqtt-config.js.
-  // Lokale installationer har deres egen broker uden Explore.
   const exploreLink = document.getElementById("exploreLink");
-  if (exploreLink && window.mqttWebSocketUrl) exploreLink.hidden = false;
+  if (exploreLink && window.mqttExploreEnabled) exploreLink.hidden = false;
 
   const connectBtn = document.getElementById("connectBtn");
   const subBtn = document.getElementById("subBtn");
