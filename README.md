@@ -15,11 +15,12 @@ MQTT pensum og undervisningsserver til **Arduino Opla** og **C#**.
 | Klient | Adresse | Port |
 |---|---|---|
 | Arduino, ESP32 og C# (MQTT over TCP) | `mosquitto.mercantec.tech` | `1883` |
+| Projektenheder (MQTT over TLS) | `mosquitto.mercantec.tech` | `8883` |
 | Browser (MQTT over WSS) | `wss://mosquitto.mercantec.tech/mqtt` | `443` |
 
 Begge forbindelser bruger samme Aedes-broker. Eksisterende klienter kan fortsat bruge `wss://mqtt.mercantec.tech/mqtt`.
 
-Brug kun øvelsesdata. Klassen deler brokeren, og port 1883 sender beskeder uden kryptering.
+Brug kun øvelsesdata. Klassen deler brokeren, og port 1883 sender beskeder uden kryptering. Brug aldrig enhedsnøgler på 1883 eller ukrypteret WebSocket.
 
 ## MQTT Explore
 
@@ -37,6 +38,42 @@ Explore lytter på `MQTT_EXPLORE_PROXY_ADDRESS` (Docker-broens gateway) med
 `MQTT_EXPLORE_PROXY_ORIGIN=https://mqtt.mercantec.tech`. OAuth-klienten
 `mqtt-explore` har returadressen `https://mqtt.mercantec.tech/explore/auth/callback`.
 Lokale kopier af pensum og broker kan køre uden Explore.
+
+## Projektstier
+
+1. Log på [Projektstier](https://mqtt.mercantec.tech/explore#projekter) med Mercantec Auth. Vælg **Anmod om en sti**, og angiv fx `h3-drivhus` samt hold og formål. En rod er ét topic-niveau på 2–48 tegn. Store og små bogstaver tæller.
+2. Brugere med rollen `Admin` eller `Underviser` kan behandle anmodninger, sætte godkendte projekter på pause og genåbne dem. Godkendere får kun skriveret, hvis de selv er medlemmer.
+3. Projektejerne inviterer gruppemedlemmer med engangskoder, der gælder i 15 minutter. Medlemmer kan vælge **Nyt topic** og sende til fx `h3-drivhus/sensor/temperatur` uden tidligere trafik.
+4. Vælg **Opret enhed** som ejer, og gem den viste enhedsnøgle sikkert. Brug et separat brugernavn og en nøgle pr. enhed, et unikt klient-id og TLS på 8883 med validering af værtsnavn og certifikat. En nøgle kan tilbagekaldes. Læg den aldrig i browserkode, topics eller Git.
+
+Alle kan læse topics. Den åbne undervisningsdemo omfatter `demo/hej` og
+understier til `demo/lab` og `demo/opla`. `$SYS` er skrivebeskyttet.
+
+| `MQTT_ACCESS_MODE` | Adfærd |
+|---|---|
+| `off` | Lokal standard uden projektservice |
+| `audit` | Eksisterende udstyr kan fortsat sende. **Skriveforsøg** viser, hvad der ville blive afvist, uden at gemme payloads i kontrolloggen. Ugyldige projektnøgler og nye enhedslogin uden TLS afvises allerede her |
+| `enforce` | Kun gruppen og dens aktive enhedsnøgler kan skrive på godkendte stier. Andre projektbeskeder afvises |
+
+Gennemgå **Skriveforsøg** i observationstilstand, fordel nøgler, og kontrollér
+klienternes egne statusbeskeder, Last Will og retained-beskeder før skift til
+`enforce`. Listen samler gentagelser og viser højst 500 kombinationer med
+aktivitet inden for syv dage. Skift sker manuelt via miljøet. En genstart af
+Aedes afbryder aktive klienter og rydder brokerens hukommelse, herunder
+retained-beskeder. Projektdata ligger separat i Docker-volumenet `mqtt-projects`.
+
+### Drift af projektkontrol
+
+Node 22 i Docker bruger SQLite til ansøgninger, medlemskab, nøglehash og
+kontrollog. Den lokale Explore-tjeneste videresender verificeret identitet
+til projekt-API'et på `127.0.0.1:3094`. `explore/projects.js` og
+`explore/projects.css` hører til i den separate Explore-tjenestes public-mappe.
+
+- Sæt `MQTT_ACCESS_DIR` til en privat mappe uden for Git. Montér den skrivebeskyttet i containeren med en tilfældig `projects.key` på mindst 32 tegn samt `fullchain.pem` og `privkey.pem` for `BROKER_DOMAIN`.
+- Explore bruger `MQTT_PROJECTS_URL=http://127.0.0.1:3094` og systemd `LoadCredential=projects.key` med samme nøgle. Tjenesten bruger den aktuelle Mercantec Auth-session ved hver ændring.
+- Sæt `MQTT_TLS_PROXY_IP` til Traefiks kilde-IP. Kun de konfigurerede TLS-proxyer må angive krypteret WebSocket-transport.
+- På MainHost eksporterer `deploy/sync-mqtt-tls.py --initial` kun brokerens certifikat fra Traefik. Systemd-timeren i `deploy/` genindlæser certifikatet ved fornyelse. Dens miljøfil definerer `TRAEFIK_ACME_FILE`, `MQTT_ACCESS_DIR` og `BROKER_DOMAIN`.
+- Kør `npm test` på Node 22.13+ og kontrollér `/api/health` efter udrulning. Brokeren bruger [Aedes' adgangskontrol](https://github.com/moscajs/aedes/blob/v0.51.3/docs/Aedes.md#handler-authorizepublish-client-packet-callback) og kontrollerer også interne Explore-beskeder og QoS 2 ved levering.
 
 ## Kør din egen broker lokalt
 

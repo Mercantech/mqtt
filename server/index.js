@@ -5,6 +5,7 @@ const aedes = require("aedes")();
 const ws = require("ws");
 const net = require("net");
 const { setupExplore } = require("./explore");
+const { startAccess } = require("./access");
 
 const HTTP_PORT = process.env.HTTP_PORT || 3000;
 const MQTT_PORT = process.env.MQTT_PORT || 1883;
@@ -14,6 +15,7 @@ const { APP_DOMAIN, BROKER_DOMAIN } = process.env;
 const app = express();
 const server = http.createServer(app);
 const hasExplore = setupExplore(app, process.env);
+const accessMode = startAccess(aedes, process.env);
 
 app.use(express.static(path.join(__dirname, "..", "public")));
 
@@ -34,6 +36,8 @@ app.get("/api/health", (_req, res) => {
       tcp: MQTT_PORT,
       websocketPath: "/mqtt",
       websocketPort: WS_PORT,
+      accessMode,
+      ...(accessMode !== "off" && { tls: 8883 }),
     },
     http: HTTP_PORT,
   });
@@ -46,9 +50,13 @@ const HOST = "0.0.0.0";
  * Så HTTPS-siden kan bruge wss://host/mqtt via Cloudflare/Traefik
  * uden Mixed Content (ws:// på port 8888 blokeres fra HTTPS).
  */
-function attachMqttWs(wss, label) {
+function attachMqttWs(wss, label, behindProxy = false) {
   wss.on("connection", (socket, req) => {
     const stream = ws.createWebSocketStream(socket, { objectMode: false });
+    const remote = req.socket.remoteAddress;
+    stream.mqttSecure = behindProxy &&
+      [process.env.EXPLORE_PROXY_IP, process.env.MQTT_TLS_PROXY_IP].includes(remote) &&
+      ["https", "wss"].includes(req.headers["x-forwarded-proto"]);
     aedes.handle(stream, req);
   });
   console.log(label);
@@ -57,7 +65,8 @@ function attachMqttWs(wss, label) {
 const wsOnHttp = new ws.Server({ server, path: "/mqtt" });
 attachMqttWs(
   wsOnHttp,
-  `MQTT broker (WebSocket path) wss?://<host>/mqtt  (via HTTP ${HTTP_PORT})`
+  `MQTT broker (WebSocket path) wss?://<host>/mqtt  (via HTTP ${HTTP_PORT})`,
+  true
 );
 
 // Ekstra direkte WS-port til lokal HTTP-udvikling / ældre klienter
@@ -87,7 +96,7 @@ aedes.on("clientDisconnect", (client) => {
 aedes.on("publish", (packet, client) => {
   if (client) {
     console.log(
-      `[MQTT] ${client.id} → ${packet.topic}: ${packet.payload.toString()}`
+      `[MQTT] ${JSON.stringify(client.id)} → ${JSON.stringify(packet.topic)} (${packet.payload.length} bytes)`
     );
   }
 });

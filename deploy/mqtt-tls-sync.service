@@ -1,0 +1,15 @@
+[Unit]
+Description=Sync the MQTT broker certificate from Traefik
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+EnvironmentFile=/etc/mqtt-explore/broker-tls.env
+ExecStart=/usr/bin/python3 -I -B /opt/mqtt-explore/sync-mqtt-tls.py
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=true
+TimeoutStartSec=45s

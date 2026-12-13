@@ -9,6 +9,11 @@ services:
       - "3001:3000"   # Pensum (HTTP)
       - "1883:1883"   # MQTT (TCP)
       - "8888:8888"   # MQTT (WebSocket direkte, valgfri)
+      - "8883:8883"   # MQTT over TLS med projektnøgler
+      - "127.0.0.1:3094:3094" # Kun til den lokale Explore-tjeneste
+    volumes:
+      - mqtt-projects:/var/lib/mqtt-projects
+      - ${MQTT_ACCESS_DIR:-./.mqtt-access}:/run/mqtt-access:ro
     environment:
       HTTP_PORT: 3000
       MQTT_PORT: 1883
@@ -17,6 +22,9 @@ services:
       BROKER_DOMAIN: ${BROKER_DOMAIN:-mosquitto.mercantec.tech}
       EXPLORE_URL: ${EXPLORE_URL:-}
       EXPLORE_PROXY_IP: ${EXPLORE_PROXY_IP:-}
+      MQTT_ACCESS_MODE: ${MQTT_ACCESS_MODE:-off}
+      MQTT_PROJECTS_BIND: "0.0.0.0"
+      MQTT_TLS_PROXY_IP: ${MQTT_TLS_PROXY_IP:-}
     labels:
       - traefik.enable=true
       - traefik.http.routers.mqtt-pensum.rule=Host(`${APP_DOMAIN:-mqtt.mercantec.tech}`)
@@ -35,3 +43,6 @@ services:
       - traefik.http.routers.mqtt-home.middlewares=mqtt-home
       - traefik.http.middlewares.mqtt-home.redirectregex.regex=^https?://.+
       - traefik.http.middlewares.mqtt-home.redirectregex.replacement=https://${APP_DOMAIN:-mqtt.mercantec.tech}/
+
+volumes:
+  mqtt-projects:

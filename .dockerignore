@@ -6,3 +6,5 @@ node_modules
 .env.*
 .hallmark
 **/secrets.h
+.mqtt-access
+*.sqlite*

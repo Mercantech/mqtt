@@ -2,3 +2,7 @@ node_modules/
 Arduino-MQTT/secrets.h
 **/secrets.h
 !**/secrets.h.example
+.env
+.env.*
+.mqtt-access/
+*.sqlite*
