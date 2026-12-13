@@ -2,10 +2,12 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { once } = require("node:events");
 const { promisify } = require("node:util");
+const { randomUUID } = require("node:crypto");
 const net = require("node:net");
 const mqtt = require("mqtt");
 const createBroker = require("aedes");
 const { decideWrite, setupAcl } = require("../server/acl");
+const { createProjects } = require("../server/projects");
 
 const username = "device-" + "7".repeat(24);
 const device = { username, password: "lokal-test" };
@@ -46,9 +48,8 @@ test("Kun godkendte medlemmer og egne enheder kan skrive på projektets præcise
 });
 
 // Rigtig MQTT 3.1.1 over loopback. Kun transportens TLS-markering simuleres.
-async function fixture(t, mode) {
+async function fixture(t, mode, projects = fakeProjects()) {
   const broker = createBroker();
-  const projects = fakeProjects();
   setupAcl(broker, projects, mode);
   const clients = [];
   const servers = [false, true].map(secure => net.createServer(socket => {
@@ -59,6 +60,7 @@ async function fixture(t, mode) {
     for (const c of clients) c.end(true);
     await new Promise(resolve => broker.close(resolve));
     for (const s of servers) s.close();
+    projects.close?.();
   });
   await Promise.all(servers.map(s => once(s, "listening")));
   async function connect(options = {}, secure = false) {
@@ -72,6 +74,44 @@ async function fixture(t, mode) {
   }
   return { broker, projects, connect };
 }
+
+test("Ekstern MQTT skal have godkendt rod og aktiv nøgle før første publicering", { timeout: 8000 }, async t => {
+  const { connect, projects, broker } = await fixture(t, "enforce", createProjects(":memory:"));
+  const student = { sub: randomUUID(), roles: ["User"] };
+  const admin = { sub: randomUUID(), roles: ["Admin"] };
+  const root = "h3-drivhus";
+  const topic = root + "/sensor/temperatur";
+  const reader = await connect();
+  await reader.subscribeAsync(root + "/#");
+  const delivered = [];
+  broker.on("publish", packet => {
+    if (!packet.topic.startsWith("$")) delivered.push(packet.topic);
+  });
+  async function denied(client, path) {
+    const closed = once(client, "close");
+    client.publish(path, "afvis", { qos: 1, retain: true });
+    await closed;
+  }
+  await denied(await connect(), topic);
+  assert.equal(projects.list(admin).projects.length, 0);
+  projects.act(student, { action: "request", root, title: "Drivhus" });
+  await denied(await connect({}, true), topic);
+  assert.throws(() => projects.act(student, { action: "device", root, label: "sensor" }), /godkendt/);
+  projects.act(admin, { action: "approve", root });
+  await denied(await connect(), topic);
+  assert.deepEqual(delivered, []);
+  const key = projects.act(student, { action: "device", root, label: "sensor" });
+  const sensor = await connect(key, true);
+  const received = once(reader, "message");
+  await sensor.publishAsync(topic, "22", { qos: 1 });
+  assert.equal((await received)[1].toString(), "22");
+  await denied(sensor, root + "2/sensor/temperatur");
+  const connected = await connect(key, true);
+  projects.act(student, { action: "revokeDevice", root, username: key.username });
+  await denied(connected, topic);
+  assert.deepEqual(delivered, [topic]);
+  assert.equal(projects.list(admin).audit.reduce((n, row) => n + row.count, 0), 5);
+});
 
 test("Audit lader ældre enheder skrive og registrerer kun metadata", { timeout: 5000 }, async t => {
   const { connect, projects } = await fixture(t, "audit");

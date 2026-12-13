@@ -54,6 +54,22 @@ I Explore-tjenestens public-mappe henter `explore/guide.js` indholdet fra
 Alle kan læse topics. Den åbne undervisningsdemo omfatter `demo/hej` og
 understier til `demo/lab` og `demo/opla`. `$SYS` er skrivebeskyttet.
 
+### Eksterne MQTT-klienter
+
+Brokeren kontrollerer den første besked og hver efterfølgende publicering
+fra både Explore og eksterne klienter på TCP, TLS og WebSocket. Et abonnement
+giver ingen skriveret og opretter ingen projektsti. Under **Send besked**
+viser Explore kun tidligere publiceringer og gemte retained-beskeder.
+
+Ved fuld kontrol skal en Arduino, MQTT Explorer eller en anden afsender vente
+på godkendelsen, før projektejeren kan vælge **Opret enhed**. Brug enhedens
+brugernavn og nøgle over MQTT med TLS på port `8883` eller WSS på `/mqtt`.
+En nøgle til `h3-drivhus` kan sende til `h3-drivhus/sensor/temp` uden en
+ny ansøgning for hvert underniveau. Den gælder ikke for `h3-drivhus2`.
+Port `1883` kan stadig bruges til at læse. Send aldrig nøgler over den port.
+En afvist publicering kan afbryde klientens forbindelse. Godkendere kan se
+årsagen under **Projektstier → Skriveforsøg**.
+
 | `MQTT_ACCESS_MODE` | Adfærd |
 |---|---|
 | `off` | Lokal standard uden projektservice |

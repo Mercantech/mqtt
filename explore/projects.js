@@ -53,8 +53,8 @@ const projectAccess = (() => {
       banner.hidden = false;
       banner.replaceChildren(node("strong", data.mode === "audit" ? "Observation" : "Skrivekontrol aktiv"),
         node("span", data.mode === "audit"
-          ? "Brokeren registrerer, hvad der ville blive afvist. Alle kan stadig sende til projekterne."
-          : "Kun gruppen og dens enheder kan skrive på godkendte stier. Klassens demo er åben."));
+          ? "Explore og eksterne MQTT-klienter kan stadig sende uden godkendelse. Brokeren registrerer, hvad der ville blive afvist."
+          : "Kun gruppen og dens enheder kan skrive på godkendte stier. Eksterne afsendere skal bruge en enhedsnøgle via TLS eller WSS. Klassens demo er åben."));
       renderTabs();
       render();
     } catch (error) {
