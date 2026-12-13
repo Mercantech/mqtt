@@ -26,8 +26,10 @@ Brug kun øvelsesdata. Klassen deler brokeren, og port 1883 sender beskeder uden
 
 Åbn [MQTT Explore](https://mqtt.mercantec.tech/explore) fra menuen for at se
 topics, statistik og aktivitet på skolens broker. [Send besked](https://mqtt.mercantec.tech/explore#send)
-åbner sendeværktøjet efter login med Mercantec Auth. [Elevguiden](https://mqtt.mercantec.tech/explore/guide)
-er tilgængelig uden login.
+åbner sendeværktøjet efter login med Mercantec Auth. [Elevguiden i Explore](https://mqtt.mercantec.tech/explore/#guide)
+bevarer dine filtre og kladder, mens du læser. Du kan også linke direkte til
+[afsnittet om QoS](https://mqtt.mercantec.tech/explore/#guide/qos).
+[Den offentlige elevguide](https://mqtt.mercantec.tech/explore/guide) kan stadig læses uden login.
 
 Explore kører som en separat tjeneste på MainHost. Cloudflare Tunnel sender
 domænet direkte til `localhost:3001`. Pensumserveren videresender kun
@@ -38,6 +40,9 @@ Explore lytter på `MQTT_EXPLORE_PROXY_ADDRESS` (Docker-broens gateway) med
 `MQTT_EXPLORE_PROXY_ORIGIN=https://mqtt.mercantec.tech`. OAuth-klienten
 `mqtt-explore` har returadressen `https://mqtt.mercantec.tech/explore/auth/callback`.
 Lokale kopier af pensum og broker kan køre uden Explore.
+I Explore-tjenestens public-mappe henter `explore/guide.js` indholdet fra
+`./guide` én gang og viser det under `#guide`. Guidens afsnit bruger
+`#guide/<afsnit>`, så fx `#topics` stadig åbner dashboardets topicliste.
 
 ## Projektstier
 
