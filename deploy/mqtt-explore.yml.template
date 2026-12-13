@@ -1,0 +1,16 @@
+http:
+  routers:
+    mqtt-explore:
+      entryPoints: [web]
+      rule: 'Host(`${APP_DOMAIN}`) && (Path(`/explore`) || PathPrefix(`/explore/`))'
+      middlewares: [mqtt-explore-tunnel]
+      service: mqtt-explore
+  middlewares:
+    mqtt-explore-tunnel:
+      ipAllowList:
+        sourceRange: ["127.0.0.1/32", "${EXPLORE_GATEWAY}/32"]
+  services:
+    mqtt-explore:
+      loadBalancer:
+        servers:
+          - url: "http://${EXPLORE_GATEWAY}:8793"

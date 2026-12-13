@@ -27,6 +27,11 @@
   const WS_URL = window.mqttWebSocketUrl ||
     `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/mqtt`;
 
+  // Kun skolens pensumside får en brokeradresse fra /mqtt-config.js.
+  // Lokale installationer har deres egen broker uden Explore.
+  const exploreLink = document.getElementById("exploreLink");
+  if (exploreLink && window.mqttWebSocketUrl) exploreLink.hidden = false;
+
   const connectBtn = document.getElementById("connectBtn");
   const subBtn = document.getElementById("subBtn");
   const pubBtn = document.getElementById("pubBtn");
@@ -89,12 +94,29 @@
     return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
   }
 
-  function log(text, type) {
+  // MQTT-data og fejltekster kan komme fra andre klienter på den fælles broker.
+  function textElement(tag, text, className) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    element.textContent = text;
+    return element;
+  }
+
+  function messageParts(topic, payload) {
+    return [
+      textElement("span", topic, "topic"),
+      " → ",
+      textElement("span", payload, "payload"),
+    ];
+  }
+
+  function log(content, type) {
     if (!messageLog) return;
     const entry = document.createElement("div");
     entry.className = "log-entry" + (type ? " " + type : "");
     const time = new Date().toLocaleTimeString("da-DK");
-    entry.innerHTML = `<span class="time">${time}</span>${text}`;
+    const parts = Array.isArray(content) ? content : [content];
+    entry.append(textElement("span", time, "time"), ...parts);
     messageLog.appendChild(entry);
     messageLog.scrollTop = messageLog.scrollHeight;
   }
@@ -263,8 +285,10 @@
         updateLastSeen();
         break;
       case TOPICS.labWill:
-        lwtResult.innerHTML =
-          `LWT/status modtaget: <code>${value}</code> på <code>${TOPICS.labWill}</code>`;
+        lwtResult.replaceChildren(
+          "LWT/status modtaget: ", textElement("code", value),
+          " på ", textElement("code", topic)
+        );
         if (value === "offline") {
           lwtDot.classList.remove("connected");
           lwtStatusText.textContent = "Testament udført (offline)";
@@ -279,11 +303,11 @@
     }
 
     if (topic.startsWith("demo/lab/") && topicMatches(currentWildcardFilter, topic)) {
-      if (wildcardHits === 0) wildcardInbox.innerHTML = "";
+      if (wildcardHits === 0) wildcardInbox.replaceChildren();
       wildcardHits += 1;
       const row = document.createElement("div");
       row.className = "wildcard-hit";
-      row.innerHTML = `<span class="topic">${topic}</span> → <span class="payload">${value}</span>`;
+      row.append(...messageParts(topic, value));
       wildcardInbox.prepend(row);
     }
   }
@@ -312,13 +336,12 @@
         log("Publish fejl: " + err.message, "system");
       } else {
         log(
-          "Sendt <span class='payload'>" +
-            payload +
-            "</span> → <span class='topic'>" +
-            topic +
-            "</span>" +
-            (options.qos != null ? " (QoS " + options.qos + ")" : "") +
-            (options.retain ? " [retain]" : ""),
+          [
+            "Sendt ", textElement("span", payload, "payload"),
+            " → ", textElement("span", topic, "topic"),
+            options.qos != null ? " (QoS " + options.qos + ")" : "",
+            options.retain ? " [retain]" : "",
+          ],
           "system"
         );
       }
@@ -359,8 +382,10 @@
     input.addEventListener("change", () => {
       currentWildcardFilter = input.value;
       wildcardHits = 0;
-      wildcardInbox.innerHTML =
-        `<div class="wildcard-empty">Filter: <code>${currentWildcardFilter}</code> — publish for at teste</div>`;
+      const empty = document.createElement("div");
+      empty.className = "wildcard-empty";
+      empty.append("Filter: ", textElement("code", currentWildcardFilter), " — publish for at teste");
+      wildcardInbox.replaceChildren(empty);
     });
   });
 
@@ -373,9 +398,9 @@
       if (!matches) {
         const miss = document.createElement("div");
         miss.className = "wildcard-miss";
-        miss.innerHTML = `<span class="topic">${topic}</span> matchede ikke filteret`;
+        miss.append(textElement("span", topic, "topic"), " matchede ikke filteret");
         if (wildcardHits === 0 && wildcardInbox.querySelector(".wildcard-empty")) {
-          wildcardInbox.innerHTML = "";
+          wildcardInbox.replaceChildren();
         }
         wildcardInbox.prepend(miss);
       }
@@ -572,9 +597,7 @@
 
     client.on("message", (topic, payload) => {
       handleOplaMessage(topic, payload);
-      log(
-        `<span class="topic">${topic}</span> → <span class="payload">${payload.toString()}</span>`
-      );
+      log(messageParts(topic, payload.toString()));
     });
 
     client.on("error", (err) => {
@@ -593,7 +616,7 @@
     if (!topic || !client) return;
     client.subscribe(topic, (err) => {
       if (err) log("Subscribe fejl: " + err.message, "system");
-      else log("Subscribed til <span class='topic'>" + topic + "</span>", "system");
+      else log(["Subscribed til ", textElement("span", topic, "topic")], "system");
     });
   });
 

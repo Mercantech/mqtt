@@ -21,6 +21,25 @@ Begge forbindelser bruger samme Aedes-broker. Eksisterende klienter kan fortsat 
 
 Brug kun øvelsesdata. Klassen deler brokeren, og port 1883 sender beskeder uden kryptering.
 
+## MQTT Explore
+
+Åbn [MQTT Explore](https://mqtt.mercantec.tech/explore) fra menuen for at se
+topics, statistik og aktivitet på skolens broker. [Send besked](https://mqtt.mercantec.tech/explore#send)
+åbner sendeværktøjet efter login med Mercantec Auth. [Elevguiden](https://mqtt.mercantec.tech/explore/guide)
+er tilgængelig uden login.
+
+Explore kører som en separat tjeneste på MainHost. Den eksisterende Cloudflare
+Tunnel sender domænet til Traefik. [Ruteskabelonen](deploy/mqtt-explore.yml.template)
+bruger `APP_DOMAIN` og `EXPLORE_GATEWAY` (Docker-broens gateway). Den indlæses
+som en separat dynamisk Traefik-fil efter variabeludskiftning. Bevar præfikset
+`/explore` på vej til tjenesten. Pensum, `/api/health` og `/mqtt` bruger fortsat
+den oprindelige rute.
+
+Tjenesten lytter på `MQTT_EXPLORE_PROXY_ADDRESS` (samme gateway) med
+`MQTT_EXPLORE_PROXY_ORIGIN=https://mqtt.mercantec.tech`. OAuth-klienten
+`mqtt-explore` har returadressen `https://mqtt.mercantec.tech/explore/auth/callback`.
+Lokale kopier af pensum og broker kan køre uden Explore.
+
 ## Kør din egen broker lokalt
 
 ### Docker (anbefalet)
