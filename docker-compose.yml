@@ -1,11 +1,5 @@
-# Dokploy-deploy (remote Hetzner): docker compose up -d --build
-#
-# Denne server har offentlig IP + host-porte (ingen lokal Traefik/dokploy-network).
-# Browser-demo: http://<host>:3001  → MQTT-WS på samme origin /mqtt
-# Arduino: mqtt://<host>:1883
-#
-# Valgfrie Traefik-labels er bevaret; de virker kun hvis containeren senere
-# kommer på et netværk med Traefik (fx dokploy-network på en host med Traefik).
+# På MainHost går undervisningssiden gennem Cloudflare. Brokerens DNS-navn
+# peger direkte på værten, hvor Traefik håndterer WSS og Docker udstiller TCP.
 services:
   mqtt-pensum:
     build: .
@@ -19,9 +13,23 @@ services:
       HTTP_PORT: 3000
       MQTT_PORT: 1883
       WS_PORT: 8888
+      APP_DOMAIN: ${APP_DOMAIN:-mqtt.mercantec.tech}
+      BROKER_DOMAIN: ${BROKER_DOMAIN:-mosquitto.mercantec.tech}
     labels:
       - traefik.enable=true
       - traefik.http.routers.mqtt-pensum.rule=Host(`${APP_DOMAIN:-mqtt.mercantec.tech}`)
       - traefik.http.routers.mqtt-pensum.entrypoints=web
       - traefik.http.routers.mqtt-pensum.service=mqtt-pensum
-      - traefik.http.services.mqtt-pensum.loadbalancer.server.port=3000
+      # Traefik kører på Docker bridge og når den publicerede HTTP-port via gatewayen.
+      - traefik.http.services.mqtt-pensum.loadbalancer.server.url=${TRAEFIK_MQTT_URL:-http://172.17.0.1:3001}
+      - traefik.http.routers.mqtt-wss.rule=Host(`${BROKER_DOMAIN:-mosquitto.mercantec.tech}`) && Path(`/mqtt`)
+      - traefik.http.routers.mqtt-wss.entrypoints=websecure
+      - traefik.http.routers.mqtt-wss.tls.certresolver=letsencrypt
+      - traefik.http.routers.mqtt-wss.service=mqtt-pensum
+      # Besøger eleverne brokerens forside i en browser, sendes de til pensum.
+      - traefik.http.routers.mqtt-home.rule=Host(`${BROKER_DOMAIN:-mosquitto.mercantec.tech}`) && Path(`/`)
+      - traefik.http.routers.mqtt-home.entrypoints=web,websecure
+      - traefik.http.routers.mqtt-home.service=noop@internal
+      - traefik.http.routers.mqtt-home.middlewares=mqtt-home
+      - traefik.http.middlewares.mqtt-home.redirectregex.regex=^https?://.+
+      - traefik.http.middlewares.mqtt-home.redirectregex.replacement=https://${APP_DOMAIN:-mqtt.mercantec.tech}/

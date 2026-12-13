@@ -24,12 +24,8 @@
     labWill: "demo/lab/will",
   };
 
-  // HTTPS-sider SKAL bruge wss (Mixed Content blokerer ws://).
-  // Vi kører MQTT-WS på samme origin: /mqtt (proxied via Traefik/Cloudflare).
-  const WS_URL =
-    (location.protocol === "https:" ? "wss://" : "ws://") +
-    location.host +
-    "/mqtt";
+  const WS_URL = window.mqttWebSocketUrl ||
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/mqtt`;
 
   const connectBtn = document.getElementById("connectBtn");
   const subBtn = document.getElementById("subBtn");

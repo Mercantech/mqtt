@@ -4,3 +4,5 @@ node_modules
 *.md
 .env
 .env.*
+.hallmark
+**/secrets.h

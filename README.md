@@ -8,7 +8,20 @@ MQTT pensum og undervisningsserver til **Arduino Opla** og **C#**.
 - **MQTT broker** — Indbygget broker via [Aedes](https://github.com/moscajs/aedes)
 - **Live demo** — Publish/subscribe direkte i browseren
 
-## Kom i gang
+## Brug skolens broker
+
+Åbn [mqtt.mercantec.tech](https://mqtt.mercantec.tech) for at læse teorien og prøve live-demoen.
+
+| Klient | Adresse | Port |
+|---|---|---|
+| Arduino, ESP32 og C# (MQTT over TCP) | `mosquitto.mercantec.tech` | `1883` |
+| Browser (MQTT over WSS) | `wss://mosquitto.mercantec.tech/mqtt` | `443` |
+
+Begge forbindelser bruger samme Aedes-broker. Eksisterende klienter kan fortsat bruge `wss://mqtt.mercantec.tech/mqtt`.
+
+Brug kun øvelsesdata. Klassen deler brokeren, og port 1883 sender beskeder uden kryptering.
+
+## Kør din egen broker lokalt
 
 ### Docker (anbefalet)
 
@@ -16,30 +29,30 @@ MQTT pensum og undervisningsserver til **Arduino Opla** og **C#**.
 docker compose up --build
 ```
 
-Åbn [http://localhost:3000](http://localhost:3000) i browseren.
+Åbn [http://localhost:3001](http://localhost:3001) i browseren.
 
-Stop med `Ctrl+C` eller kør i baggrunden:
+Stop med `Ctrl+C`. Du kan også starte og stoppe serveren i baggrunden.
 
 ```bash
 docker compose up -d --build
 docker compose down
 ```
 
-### Lokal udvikling
+### Med Node.js
 
 ```bash
 npm install
 npm start
 ```
 
-## Porte
+### Lokale adresser
 
-| Tjeneste        | Adresse                  | Formål                          |
-|-----------------|--------------------------|---------------------------------|
-| Pensum (HTTP)   | `http://localhost:3000`  | Webside med teori og live demo  |
-| MQTT (TCP)      | `mqtt://localhost:1883`  | Arduino Opla, C#, andre klienter|
-| MQTT (WebSocket)| `ws://localhost:3000/mqtt` / `wss://host/mqtt` | Browser-demo (samme origin som siden) |
-| MQTT (WS direkte)| `ws://localhost:8888`   | Valgfri direkte port (lokal HTTP) |
+| Tjeneste | Docker Compose | Node.js |
+|---|---|---|
+| Pensum og live-demo | `http://localhost:3001` | `http://localhost:3000` |
+| MQTT over TCP | `mqtt://localhost:1883` | `mqtt://localhost:1883` |
+| MQTT over WebSocket | `ws://localhost:3001/mqtt` | `ws://localhost:3000/mqtt` |
+| Direkte WebSocket (valgfri) | `ws://localhost:8888` | `ws://localhost:8888` |
 
 ## Arduino Opla (MKR WiFi 1010)
 
@@ -47,10 +60,11 @@ Sketchen ligger i `Arduino-MQTT/` og publicerer til `demo/opla/*` topics på bro
 
 ### Opsætning
 
-1. Installer biblioteker i Arduino IDE: **WiFiNINA**, **PubSubClient**, **Arduino_MKRIoTCarrier**
-2. Kopiér `Arduino-MQTT/secrets.h.example` → `secrets.h`
-3. Udfyld WiFi og MQTT (filen er gitignored)
-4. Upload til MKR WiFi 1010 med Opla carrier
+1. Installer **WiFiNINA**, **PubSubClient** og **Arduino_MKRIoTCarrier** i Arduino IDE.
+2. Kopiér `Arduino-MQTT/secrets.h.example` til `Arduino-MQTT/secrets.h`. Git ignorerer den lokale kopi.
+3. Udfyld dine Wi-Fi-oplysninger, og giv dit board et unikt `MQTT_CLIENT_ID`, fx `opla-hold2-07`.
+4. Brug `mosquitto.mercantec.tech` som `MQTT_SERVER` og `1883` som `MQTT_PORT`. Har du allerede en `secrets.h`, kan du rette de to værdier direkte.
+5. Upload til MKR WiFi 1010 med Opla carrier.
 
 ### Topics
 
@@ -67,15 +81,13 @@ Sketchen ligger i `Arduino-MQTT/` og publicerer til `demo/opla/*` topics på bro
 
 Subscribe til `demo/opla/#` i pensum-demoen for at se Opla-data live.
 
-Sæt `mqtt_server` i Arduino-koden til brokerens IP (fx `138.199.155.78`).
-
 ## C#
 
 ```bash
-dotnet add package MQTTnet
+dotnet add package MQTTnet --version 5.2.0.1603
 ```
 
-Se pensumsiden for komplet C#-eksempel der subscriber til `skole/+/temp`.
+Se [C#-eksemplet på pensumsiden](https://mqtt.mercantec.tech/#csharp), som lytter på `demo/opla/#` med MQTT 3.1.1.
 
 ## Projektstruktur
 
@@ -98,3 +110,12 @@ mqtt/
 | `HTTP_PORT` | 3000     | Pensumserver       |
 | `MQTT_PORT` | 1883     | MQTT TCP broker    |
 | `WS_PORT`   | 8888     | MQTT WebSocket     |
+| `APP_DOMAIN` | `mqtt.mercantec.tech` | Undervisningssidens værtsnavn i Compose |
+| `BROKER_DOMAIN` | `mosquitto.mercantec.tech` | DNS-navn til MQTT og WSS i Compose |
+| `TRAEFIK_MQTT_URL` | `http://172.17.0.1:3001` | HTTP-adressen set fra Traefik på MainHosts Docker-bro |
+
+På MainHost peger brokerens A-post direkte på serveren med **DNS only** i Cloudflare.
+TCP bruger den publicerede port 1883. Traefik udsteder certifikat via Let's Encrypt
+på port 80 og videresender WSS på port 443 til `/mqtt`. Et besøg på brokerens
+forside sender browseren videre til undervisningssiden. Lokale demoer bruger
+fortsat deres egen vært og port.

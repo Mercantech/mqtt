@@ -738,6 +738,11 @@ pre[class*="language-"] {
 }
 
 /* Demo panel */
+.broker-addresses {
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+}
+
 .demo-panel {
   background: var(--bg-card);
   border: 1px solid var(--border);

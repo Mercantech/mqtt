@@ -8,11 +8,20 @@ const net = require("net");
 const HTTP_PORT = process.env.HTTP_PORT || 3000;
 const MQTT_PORT = process.env.MQTT_PORT || 1883;
 const WS_PORT = process.env.WS_PORT || 8888;
+const { APP_DOMAIN, BROKER_DOMAIN } = process.env;
 
 const app = express();
 const server = http.createServer(app);
 
 app.use(express.static(path.join(__dirname, "..", "public")));
+
+// Lokale kopier skal forbinde til deres egen broker, også på en anden port.
+app.get("/mqtt-config.js", (req, res) => {
+  const url = APP_DOMAIN && BROKER_DOMAIN && req.hostname === APP_DOMAIN
+    ? `wss://${BROKER_DOMAIN}/mqtt`
+    : null;
+  res.type("js").send(`window.mqttWebSocketUrl = ${JSON.stringify(url)};`);
+});
 
 app.get("/api/health", (_req, res) => {
   res.json({
